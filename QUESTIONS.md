@@ -1,6 +1,6 @@
 # Questions for after the alpha
 
-Answered 2026-12-16; see **Decisions** at the end.
+Answered 2026-12-16; see **Decisions** at the end. All done in the beta the same day.
 
 Written 2026-12-16 while building the alpha. What the alpha does now is in brackets.
 
@@ -24,7 +24,7 @@ Written 2026-12-16 while building the alpha. What the alpha does now is in brack
 
 ## Accounts and access
 
-7. **Passwords.** The alpha has two generated passwords in `nossa-semana/.env`. Do you want to
+7. **Passwords.** The alpha has two generated passwords in `.env`. Do you want to
    choose your own, change them in the app, or drop passwords (LAN only, just pick a name)?
 8. **Outside the house.** Today it works only on the home Wi-Fi (`*.lan`, plain HTTP). Do you
    want it on your phones away from home (VPN such as Tailscale, or a public HTTPS name)?
@@ -38,19 +38,19 @@ Written 2026-12-16 while building the alpha. What the alpha does now is in brack
     something? These need HTTPS for web push.
 11. **History.** A view of past weeks (who did more chores, streaks)? The data is kept, so this
     can be added later without loss.
-12. **The name.** "Nossa semana" and `nossa-semana.lan`. Keep it?
+12. **The name.** "Nossa semana" and the address. Keep them?
 
 ## Server
 
 13. **Backup.** Add a daily timer like spendual's (`spendual-backup.timer`) that writes to
     `~/infra/backups/nossa-semana/`? [Backup is by hand; see CLAUDE.md.]
-14. **Monitor.** Add an http monitor in Uptime Kuma for `http://nossa-semana.lan/health`.
+14. **Monitor.** Add an http monitor in Uptime Kuma for `http://tarefas.lan/health`.
     Monitors are changed in the Kuma UI, so I could not add it.
-15. **Git.** Make `nossa-semana/` a git repo (and push somewhere)? [Not a repo.]
+15. **Git.** Make the folder a git repo (and push somewhere)? [Not a repo.]
 
 ## Decisions (interview 2026-12-16)
 
-| # | Topic | Decision |
+| # | Topic | Decision (all implemented 2026-12-16) |
 |---|---|---|
 | 1 | Editing tasks | Edit the weekly template in the app, plus one-off tasks for a single week. |
 | 2 | Who marks | Anyone marks any task; the app records who. (No change.) |
@@ -62,8 +62,8 @@ Written 2026-12-16 while building the alpha. What the alpha does now is in brack
 | 8 | Away from home | Home network only for now. |
 | 9 | Phones | One iPhone, one Android: add PNG icons and iOS home-screen settings. |
 | 10 | Notifications | Not now (would need HTTPS). |
-| 11 | History | Simple stats (done per person, completion % over weeks) plus delay stats. A task counts as late only if it was marked on a later day than scheduled; "advance" = marked on an earlier day. |
-| 12 | Name | Address becomes `tarefas.lan`. App title stays "Nossa semana" (assumed). |
+| 11 | History | Simple stats (done per person, completion % over weeks) plus delay stats. A task counts as late only if it was marked on a later day than scheduled; "advance" = marked on an earlier day (assumed). |
+| 12 | Name | Address `tarefas.lan`; folder, project and volume renamed to `tarefas`. App title stays "Nossa semana" (assumed). |
 | 13 | Backup | Daily user systemd timer at 03:00 to `~/infra/backups/nossa-semana/`, keep 30 days. |
-| 14 | Monitor | The user adds the Kuma monitor: http, `http://tarefas.lan/health`. |
+| 14 | Monitor | The user adds the Kuma monitor: http, `http://tarefas.lan/health`. Not done yet. |
 | 15 | Git | Local repo, first commit without `.env`, no remote. |

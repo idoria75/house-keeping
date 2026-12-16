@@ -1,38 +1,66 @@
-# nossa-semana
+# tarefas ("Nossa semana")
 
-Shared weekly planner for Ivan and Thai. Built 2026-12-16 from the Claude Design file
+Shared weekly planner for Ivan and Thai. App title "Nossa semana"; folder, project and
+address are `tarefas`. Built 2026-12-16 from the Claude Design file
 https://claude.ai/artifact/HHDdHn6XG5WC7mLgwZif6V (`project/Main.dc.html` desktop,
-`project/Mobile.dc.html` mobile). Status: alpha. Open questions: `QUESTIONS.md`.
+`project/Mobile.dc.html` mobile). Decisions from the post-alpha interview: `QUESTIONS.md`.
 
 UI text is Portuguese (pt-BR). Code, comments and these notes are English.
 
 ## Here
 
-- Project `nossa-semana`, one container `app`, image `nossa-semana:latest`, memory limit 128 MB.
-- Port 8100 -> http://nossa-semana.lan (Caddy block in `../caddy/conf/Caddyfile`).
-- Data: volume `nossa-semana_data`, SQLite file `/data/nossa-semana.db` (WAL mode).
+- Project `tarefas`, one container `app`, image `tarefas:latest`, memory limit 128 MB.
+- Port 8100 -> http://tarefas.lan (Caddy block in `../caddy/conf/Caddyfile`).
+- Data: volume `tarefas_data`, SQLite `/data/tarefas.db` (WAL mode).
 - Settings in `.env` (mode 600): `IVAN_PASSWORD`, `THAI_PASSWORD`, `SESSION_SECRET`, `TZ`.
   See `.env.example`. Apply with `docker compose up -d` (`restart` does not reload `.env`).
-- Changing `SESSION_SECRET` logs both people out. Changing a password does not.
-- Not a git repo yet.
+- Git: local repo, branch `main`, no remote. Identity set in the repo only.
+- Leftover: volume `nossa-semana_data` (the alpha data, copied to `tarefas_data` on
+  2026-12-16). Unused. Only the user removes volumes.
 
 ## How it works
 
 - `server/` Node 24, no npm dependencies: `node:http` + `node:sqlite`.
-  - `db.mjs` schema (migrations by `PRAGMA user_version`), seeds `seed-tasks.json` (the 48
-    tasks of the design) only when the tasks table is empty.
-  - `app.mjs` API, login, live updates, static files.
-  - `GET /health` (no login, checks the database).
-- `web/` React + Vite. Width >= 900px shows the week (desktop design), narrower shows
-  one day (mobile design). Same app, same URL.
-- Login: pick Ivan or Thai + that person's password. Signed cookie, 1 year, HttpOnly.
-  10 wrong passwords in 15 min lock that name for 15 min.
-- A mark is per week (Monday's date) and task: `completions(week, task_id, done_by, done_at)`.
-  Either person can mark or unmark any task; the mark keeps who did it (shown on hover
-  and to screen readers).
-- Live sync: Server-Sent Events on `/api/stream`. A change appears on the other phone at once.
-  The client refetches the week when the stream reconnects or the tab becomes visible.
-- Week math runs in the browser's local time. `TZ` only affects server logs.
+  - `db.mjs` schema, migrations by `PRAGMA user_version` (rebuilds run with foreign keys
+    off, then `foreign_key_check`). Seeds `seed-tasks.json` (48 tasks of the design) from
+    week 2026-12-14 only when the tasks table is empty.
+  - `app.mjs` API, login, live updates, static files. `GET /health` (no login).
+  - `backup.mjs`, `reset-password.mjs` are run by hand or by the timer.
+- `web/` React + Vite. Width >= 900px shows the week, narrower shows one day.
+  `#/numeros` is the stats page.
+
+### Tasks
+
+- Weekly tasks show from `from_week` up to, not including, `until_week`; one-off tasks
+  only in `week`. Weeks are named by their Monday.
+- Adding, editing or deleting a weekly task takes effect from the week shown in the app.
+  An edit splits the task (old version ends, new one starts, later marks move over), so
+  past weeks and their stats never change.
+- Kinds: `duty`, `leisure`, `work`. Work is drawn striped, cannot be marked and is left
+  out of every total.
+- Layout (`web/src/lib/layout.js`): Ivan left half, Thai right, joint full width. If one
+  person's tasks overlap, only that half splits. If a joint task overlaps a personal
+  one, that group shares the full width.
+
+### People
+
+- Login: pick Ivan or Thai + password. Signed cookie (user, password version, expiry),
+  1 year, HttpOnly. 10 wrong passwords in 15 min lock that name for 15 min.
+- Passwords start as the ones in `.env`. Once someone changes theirs in the app (scrypt
+  hash in table `users`), `.env` no longer applies to them, and their other sessions end.
+- Forgotten password: `docker compose exec app node server/reset-password.mjs ivan`
+  (back to the `.env` password, ends that person's sessions).
+- Changing `SESSION_SECRET` logs both people out.
+- Anyone may mark any task; the mark keeps who and when. Joint tasks show who.
+
+### Sync and stats
+
+- Live sync: Server-Sent Events on `/api/stream` (`mark` and `tasks` events). The client
+  refetches after a reconnect and when the tab becomes visible.
+- Stats: per week, countable tasks per person and done counts. A done task is early /
+  on the day / late by the calendar day it was marked on (server `TZ`) against its
+  planned day.
+- Week math in the browser runs in local time.
 
 ## Work
 
@@ -43,7 +71,8 @@ Node is not installed on the host. Use containers:
 docker run --rm -v "$PWD/server:/app/server:ro" -w /app node:24-alpine node --test 'server/test/*.test.mjs'
 # web tests + build
 docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/npm -v "$PWD/web:/web" -w /web node:24-alpine sh -c 'npm test && npm run build'
-# deploy
+rm -rf web/dist
+# deploy (site down a few seconds); back up first when the schema changes
 docker compose up -d --build
 ```
 
@@ -51,13 +80,14 @@ Dev with hot reload: run the server on :8100 and `npm run dev` in `web/` (Vite p
 
 ## Backup
 
-No timer yet (see QUESTIONS.md). By hand, safe while running:
+- User timer `tarefas-backup.timer`, daily 03:00 America/Sao_Paulo, `Persistent=true`.
+  Units are kept in `systemd/` and copied to `~/.config/systemd/user/`.
+- `scripts/backup.sh` writes `~/infra/backups/tarefas/tarefas-YYYY-MM-DD.db` and deletes
+  its own daily files older than 30 days. Same disk as the data: copy elsewhere too.
+- Check: `systemctl --user list-timers tarefas-backup.timer`.
+- Restore: stop the app (site down until it starts again), copy the file into the volume
+  as `/data/tarefas.db`, remove `-wal`/`-shm`, start.
 
-```
-docker compose exec app node server/backup.mjs /tmp/ns.db
-docker compose cp app:/tmp/ns.db ../backups/nossa-semana/nossa-semana-$(date +%F).db
-docker compose exec app rm /tmp/ns.db
-```
+## Monitor
 
-Restore: stop the app (the site is down until it starts again, a few seconds),
-copy the file in as `/data/nossa-semana.db`, remove `-wal`/`-shm`, start.
+Uptime Kuma: http monitor on `http://tarefas.lan/health`. Added by the user in the Kuma UI.
