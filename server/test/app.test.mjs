@@ -341,3 +341,94 @@ test('static: app fallback, no path escape, missing asset is 404', async () => {
   const escape = await fetch(`${base}/..%2f..%2fns-secret.txt`);
   assert.notEqual(await escape.text(), 'secret');
 });
+
+// ---------- only this week vs this week and later ----------
+
+test('editing only one week of a weekly task: other weeks and their marks unchanged', () => {
+  const s = openDb(':memory:', seed);
+  const W3 = '2026-12-28';
+  const W4 = '2027-01-04';
+  for (const w of [W, W2, W3]) s.setDone(w, '0-i-7', true, 'ivan');
+  const t = s.addTask(newTask, W, true);
+  s.setDone(W2, t.id, true, 'thai');
+
+  // Middle week: before keeps the id, this week is a one-off, later weeks a copy with their marks.
+  const one = s.editTask('0-i-7', { title: 'Corrida', who: 'ivan', kind: 'leisure', day: 0, start: 6.5, end: 7.5 }, W2, 'week');
+  assert.equal(one.weekly, false);
+  assert.equal(one.title, 'Corrida');
+  assert.ok(s.marks(W2)[one.id], 'mark of the week moved to the one-off');
+  assert.ok(s.tasks(W).some((x) => x.id === '0-i-7' && x.title === 'Academia'));
+  assert.ok(s.marks(W)['0-i-7']);
+  const later = s.tasks(W3).find((x) => x.day === 0 && x.who === 'ivan' && x.start === 7);
+  assert.equal(later.title, 'Academia');
+  assert.equal(later.weekly, true);
+  assert.ok(s.marks(W3)[later.id], 'later mark follows the copy');
+  assert.ok(s.tasks(W4).some((x) => x.id === later.id), 'and the copy goes on');
+  assert.equal(s.tasks(W2).filter((x) => x.title === 'Academia' && x.day === 0).length, 0);
+
+  // First week of a task: it just starts a week later.
+  const first = s.editTask(t.id, { ...newTask, title: 'Feira' }, W, 'week');
+  assert.ok(s.tasks(W2).some((x) => x.id === t.id && x.title === 'Mercado'));
+  assert.ok(s.marks(W2)[t.id], 'its mark stays');
+  assert.ok(!s.tasks(W).some((x) => x.id === t.id));
+  assert.equal(first.title, 'Feira');
+
+  // A one-off is changed in place whatever the scope.
+  assert.equal(s.editTask(first.id, { ...newTask, title: 'Feira livre' }, W, 'week').id, first.id);
+  s.close();
+});
+
+test('deleting only one week of a weekly task', () => {
+  const s = openDb(':memory:', seed);
+  const W3 = '2026-12-28';
+  s.setDone(W2, '0-i-7', true, 'ivan');
+  s.setDone(W3, '0-i-7', true, 'ivan');
+  s.deleteTask('0-i-7', W2, 'week');
+  assert.ok(s.tasks(W).some((x) => x.id === '0-i-7'));
+  assert.ok(!s.tasks(W2).some((x) => x.title === 'Academia' && x.day === 0));
+  assert.deepEqual(Object.keys(s.marks(W2)), []);
+  const later = s.tasks(W3).find((x) => x.title === 'Academia' && x.day === 0);
+  assert.ok(later && s.marks(W3)[later.id]);
+
+  // A task that only had one week left is gone entirely.
+  const t = s.addTask(newTask, W, true);
+  s.deleteTask(t.id, W, 'onward'); // hard delete, it starts this week
+  const u = s.addTask(newTask, W, true);
+  s.deleteTask(u.id, W2); // now shows only in W
+  s.setDone(W, u.id, true, 'ivan');
+  s.deleteTask(u.id, W, 'week');
+  assert.ok(!s.tasks(W).some((x) => x.id === u.id));
+  assert.deepEqual(s.marks(W)[u.id], undefined);
+  s.close();
+});
+
+test('HTTP: scope on PATCH and DELETE, bad scope rejected', async () => {
+  const cookie = await login();
+  const W5 = '2027-01-11';
+  const created = (await (await fetch(`${base}/api/weeks/${W5}/tasks`, json('POST', newTask, cookie))).json()).task;
+  const bad = await fetch(`${base}/api/weeks/${W5}/tasks/${created.id}`, json('PATCH', { ...newTask, scope: 'all' }, cookie));
+  assert.equal(bad.status, 400);
+  const r = await fetch(`${base}/api/weeks/${W5}/tasks/${created.id}`, json('PATCH', { ...newTask, title: 'Só hoje', scope: 'week' }, cookie));
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).task.weekly, false);
+  const next = await get(`/api/weeks/2027-01-18`, cookie);
+  assert.ok(next.tasks.some((x) => x.id === created.id && x.title === 'Mercado'));
+  const del = await fetch(`${base}/api/weeks/2027-01-18/tasks/${created.id}?scope=week`, { method: 'DELETE', headers: { Cookie: cookie } });
+  assert.equal(del.status, 204);
+  assert.ok(!(await get(`/api/weeks/2027-01-18`, cookie)).tasks.some((x) => x.title === 'Mercado' && x.day === 2));
+  assert.ok((await get(`/api/weeks/2027-01-25`, cookie)).tasks.some((x) => x.title === 'Mercado' && x.day === 2));
+});
+
+test('an emptied database is not seeded again', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ns-empty-')), 'db.sqlite');
+  const s = openDb(file, seed);
+  assert.equal(s.tasks(W).length, 48);
+  s.close();
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+  const raw = new DatabaseSync(file);
+  raw.exec('DELETE FROM completions; DELETE FROM tasks;');
+  raw.close();
+  const again = openDb(file, seed);
+  assert.equal(again.tasks(W).length, 0);
+  again.close();
+});

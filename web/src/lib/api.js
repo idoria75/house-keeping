@@ -24,7 +24,8 @@ export const api = {
   week: (week) => call('GET', `/api/weeks/${week}`),
   setDone: (week, id, done) => call('PUT', taskUrl(week, id), { done }),
   addTask: (week, fields, weekly) => call('POST', `/api/weeks/${week}/tasks`, { ...fields, weekly }),
-  editTask: (week, id, fields) => call('PATCH', taskUrl(week, id), fields),
-  deleteTask: (week, id) => call('DELETE', taskUrl(week, id)),
+  // scope: 'week' (only this week) or 'onward' (this week and the ones after it).
+  editTask: (week, id, fields, scope) => call('PATCH', taskUrl(week, id), { ...fields, scope }),
+  deleteTask: (week, id, scope) => call('DELETE', `${taskUrl(week, id)}?scope=${scope}`),
   stats: (to, weeks) => call('GET', `/api/stats?to=${to}&weeks=${weeks}`),
 };

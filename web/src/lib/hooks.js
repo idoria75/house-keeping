@@ -168,8 +168,8 @@ export function useBoard(week, user, onAuthLost) {
 
   const edits = {
     add: (fields, weekly) => run(api.addTask(week, fields, weekly)),
-    edit: (id, fields) => run(api.editTask(week, id, fields)),
-    remove: (id) => run(api.deleteTask(week, id)),
+    edit: (id, fields, scope) => run(api.editTask(week, id, fields, scope)),
+    remove: (id, scope) => run(api.deleteTask(week, id, scope)),
   };
 
   return { data, toggle, edits, live, error, clearError: () => setError(null), fail };

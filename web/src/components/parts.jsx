@@ -92,13 +92,19 @@ export function Legend({ children }) {
   );
 }
 
-export function Me({ user, onPassword, onLogout }) {
+// Opens the side menu with the user's settings.
+export function MenuButton({ user, onClick }) {
   return (
-    <span className="me">
-      Você: <b>{NAMES[user]}</b> ·{' '}
-      <button type="button" className="link" onClick={onPassword}>Senha</button> ·{' '}
-      <button type="button" className="link" onClick={onLogout}>Sair</button>
-    </span>
+    <button
+      type="button"
+      className={`round avatar avatar--${user}`}
+      aria-haspopup="dialog"
+      aria-label={`Menu de ${NAMES[user]}`}
+      title={`${NAMES[user]}: menu`}
+      onClick={onClick}
+    >
+      {NAMES[user][0]}
+    </button>
   );
 }
 

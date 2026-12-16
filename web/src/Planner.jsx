@@ -5,7 +5,7 @@ import { attention } from './lib/tasks.js';
 import DesktopView from './components/DesktopView.jsx';
 import MobileView from './components/MobileView.jsx';
 import Stats from './components/Stats.jsx';
-import { PasswordDialog, TaskEditor } from './components/Dialogs.jsx';
+import { PasswordDialog, SideMenu, TaskEditor } from './components/Dialogs.jsx';
 import { Notices } from './components/parts.jsx';
 
 const VIEW_KEY = 'tarefas-visao';
@@ -18,6 +18,7 @@ export default function Planner({ user, onLogout, onAuthLost }) {
   const [editing, setEditing] = useState(false);
   const [editor, setEditor] = useState(null); // { task, isNew }
   const [password, setPassword] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [scrollTick, setScrollTick] = useState(0);
   // Grid, list or attention; remembered per device.
   const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) || 'grid');
@@ -113,8 +114,7 @@ export default function Planner({ user, onLogout, onAuthLost }) {
     onToggleEditing: () => setEditing((e) => !e),
     onEditTask: (task) => setEditor({ isNew: false, task }),
     onNewTask,
-    onPassword: () => setPassword(true),
-    onLogout,
+    onMenu: () => setMenu(true),
   };
 
   return (
@@ -127,9 +127,20 @@ export default function Planner({ user, onLogout, onAuthLost }) {
           isNew={editor.isNew}
           days={days}
           weekLabel={range}
-          onSave={(fields, weekly) => (editor.isNew ? edits.add(fields, weekly) : edits.edit(editor.task.id, fields))}
-          onDelete={() => edits.remove(editor.task.id)}
+          onSave={(fields, weekly, scope) => (editor.isNew ? edits.add(fields, weekly) : edits.edit(editor.task.id, fields, scope))}
+          onDelete={(scope) => edits.remove(editor.task.id, scope)}
           onClose={() => setEditor(null)}
+        />
+      )}
+      {menu && (
+        <SideMenu
+          user={user}
+          onClose={() => setMenu(false)}
+          onPassword={() => {
+            setMenu(false);
+            setPassword(true);
+          }}
+          onLogout={onLogout}
         />
       )}
       {password && <PasswordDialog user={user} onClose={() => setPassword(false)} onAuthLost={onAuthLost} />}

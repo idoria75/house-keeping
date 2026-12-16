@@ -46,9 +46,14 @@ a { color: var(--ivan-ink); }
 .legend { display: flex; gap: 8px 20px; flex-wrap: wrap; font-size: 13px; align-items: center; }
 .legend__item { display: flex; align-items: center; gap: 8px; }
 .legend__swatch { width: 28px; height: 16px; border-radius: 5px; flex-shrink: 0; }
-.me { color: var(--muted); }
-.me b { color: var(--ink); }
-.desk .me { margin-left: auto; }
+/* The person's initial in their colour; opens the side menu. */
+.avatar {
+  width: 44px; height: 44px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; font-family: var(--display); font-size: 18px; font-weight: 600; color: #fff; border: 0;
+}
+.avatar--ivan, .avatar--ivan:hover { background: var(--ivan); }
+.avatar--thai, .avatar--thai:hover { background: var(--thai); }
+button.avatar:hover { filter: brightness(1.08); }
 
 .num {
   width: 38px; height: 38px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
@@ -128,7 +133,6 @@ a { color: var(--ivan-ink); }
 .mob__info { padding: 6px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
 .mob__info .bar { height: 6px; }
 .mob__info .legend { gap: 6px 14px; font-size: 11px; color: #3e4046; }
-.mob__info .me { font-size: 12px; }
 .mob__counts { display: flex; justify-content: space-between; font-size: 12px; }
 .mob__sheet {
   flex-grow: 1; min-height: 0; overflow-y: auto; background: var(--card); border-radius: 20px 20px 0 0;
@@ -197,7 +201,7 @@ a { color: var(--ivan-ink); }
   content: ''; position: absolute; left: -4px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: #c4251b;
 }
 
-.mob__tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mob__tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .mob__toolbtns { display: flex; gap: 6px; }
 
 /* ---------- dialogs and forms ---------- */
@@ -217,6 +221,34 @@ a { color: var(--ivan-ink); }
 }
 .row3 { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; }
 .hint { font-size: 12px; font-weight: 400; color: var(--muted); }
+.checkline { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.checkline input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; accent-color: var(--ink); }
+.checkline__text { display: flex; flex-direction: column; gap: 3px; line-height: 20px; }
+.checkline__text .hint { line-height: 1.35; }
+
+/* ---------- side menu ---------- */
+.drawer {
+  margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: min(320px, 86vw); max-width: none;
+  border: 0; border-radius: 20px 0 0 20px; padding: 0; background: var(--card); color: var(--ink);
+  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.18);
+}
+.drawer[open] { display: flex; flex-direction: column; animation: drawer-in 180ms ease-out; }
+.drawer::backdrop { background: rgba(29, 30, 34, 0.45); }
+@keyframes drawer-in { from { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .drawer[open] { animation: none; } }
+.drawer__head {
+  display: flex; align-items: center; gap: 12px; padding: 20px 16px 16px;
+  padding-top: max(20px, env(safe-area-inset-top)); border-bottom: 1px solid var(--line);
+}
+.drawer__who { flex-grow: 1; display: flex; flex-direction: column; gap: 2px; font-size: 17px; }
+.drawer__close { font-size: 22px; line-height: 1; }
+.drawer__items { display: flex; flex-direction: column; padding: 8px; }
+.drawer__item {
+  min-height: 52px; padding: 0 12px; border: 0; border-radius: 12px; background: none; text-align: left;
+  font-size: 16px; font-weight: 600; color: var(--ink); cursor: pointer;
+}
+.drawer__item:hover { background: var(--bg); }
+.drawer__item--out { color: #a1260d; }
 p.hint { font-size: 12px; }
 .form__error { margin: 0; color: #a1260d; font-size: 13px; }
 .form__actions { display: flex; gap: 8px; align-items: center; }
@@ -301,7 +333,7 @@ p.hint { font-size: 12px; }
 /* ---------- views: tabs, lists, attention ---------- */
 .viewtabs { flex-wrap: nowrap; }
 .desk__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
-.desk__bar .me { margin-left: 0; }
+
 .desk__list { max-width: 760px; width: 100%; margin: 0 auto; }
 .mob__views { padding: 0 16px 8px; }
 .mob__views .viewtabs { display: grid; grid-template-columns: repeat(3, 1fr); }

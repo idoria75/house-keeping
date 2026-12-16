@@ -1,7 +1,7 @@
 // Mobile: the day view from Mobile.dc.html, or the card lists of the whole week.
 import { useEffect, useRef } from 'react';
 import { FIRST_HOUR } from '../lib/theme.js';
-import { DayColumn, EditBar, HourLabels, Legend, Me, PeopleRow, Progress, Tools, ViewTabs, WeekNav } from './parts.jsx';
+import { DayColumn, EditBar, HourLabels, Legend, MenuButton, PeopleRow, Progress, Tools, ViewTabs, WeekNav } from './parts.jsx';
 import { AttentionList, WeekList } from './ListView.jsx';
 
 export default function MobileView({ b }) {
@@ -36,6 +36,7 @@ export default function MobileView({ b }) {
           <span className="mob__range">{b.range}</span>
         </div>
         <WeekNav onToday={b.onToday} onPrev={b.onPrev} onNext={b.onNext} />
+        <MenuButton user={b.user} onClick={b.onMenu} />
       </header>
 
       <div className="mob__views">
@@ -70,7 +71,6 @@ export default function MobileView({ b }) {
         <Progress done={b.doneCount} total={b.taskCount} />
         {b.view === 'grid' && <Legend />}
         <div className="mob__tools">
-          <Me user={b.user} onPassword={b.onPassword} onLogout={b.onLogout} />
           <span className="mob__toolbtns"><Tools b={b} /></span>
         </div>
         <EditBar b={b} />

@@ -23,7 +23,9 @@ UI text is Portuguese (pt-BR). Code, comments and these notes are English.
 - `server/` Node 24, no npm dependencies: `node:http` + `node:sqlite`.
   - `db.mjs` schema, migrations by `PRAGMA user_version` (rebuilds run with foreign keys
     off, then `foreign_key_check`). Seeds `seed-tasks.json` (48 tasks of the design) from
-    week 2026-12-14 only when the tasks table is empty.
+    week 2026-12-14 only into a brand-new database (user_version 0), so an emptied one stays
+    empty. The live tasks were cleared on 2026-12-16 at the users' request (backup
+    `../backups/tarefas/pre-clear-2026-12-16.db`).
   - `app.mjs` API, login, live updates, static files. `GET /health` (no login).
   - `backup.mjs`, `reset-password.mjs` are run by hand or by the timer.
 - `web/` React + Vite. Three views, chosen per device (localStorage `tarefas-visao`):
@@ -31,15 +33,22 @@ UI text is Portuguese (pt-BR). Code, comments and these notes are English.
   - "Lista": the week's cards sorted by day and time, without work. Circle marks done,
     tap on the card edits. On the phone the day strip jumps to that day.
   - "Atenção": high-priority tasks still to do, then late tasks.
-  `#/numeros` is the stats page.
+  `#/numeros` is the stats page. The round button with the person's initial (top right)
+  opens the side menu: "Trocar senha", "Sair".
 
 ### Tasks
 
 - Weekly tasks show from `from_week` up to, not including, `until_week`; one-off tasks
   only in `week`. Weeks are named by their Monday.
-- Adding, editing or deleting a weekly task takes effect from the week shown in the app.
-  An edit splits the task (old version ends, new one starts, later marks move over), so
-  past weeks and their stats never change.
+- Editing or deleting a weekly task asks for a scope (`scope` in the PATCH body, `?scope=`
+  on DELETE; the editor defaults to "Só esta semana"):
+  - `week`: only the week shown. The task loses that week (earlier weeks keep the id, later
+    weeks go on as a copy that takes their marks); an edit puts a one-off in its place
+    that takes this week's mark.
+  - `onward` (API default): from the week shown on. An edit splits the task (old version
+    ends, new one starts, later marks move over).
+  Either way past weeks and their stats never change. Adding a task takes effect from
+  the week shown.
 - `priority` (0/1, schema v3): "Prioridade alta", set in the task editor. Shown as "!" on the
   grid and as a badge on cards. Work cannot have it.
 - Late (client only, `web/src/lib/tasks.js`): not done, not work, and its end time has

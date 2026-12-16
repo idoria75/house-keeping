@@ -28,6 +28,43 @@ function Modal({ title, onClose, children }) {
   );
 }
 
+// The user's settings, in a panel that slides in from the right.
+export function SideMenu({ user, onPassword, onLogout, onClose }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const d = ref.current;
+    d.showModal();
+    return () => d.open && d.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="drawer"
+      aria-label="Menu"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => e.target === ref.current && onClose()}
+    >
+      <div className="drawer__head">
+        <span className={`avatar avatar--${user}`} aria-hidden="true">{NAMES[user][0]}</span>
+        <div className="drawer__who">
+          <span className="hint">Você está como</span>
+          <b>{NAMES[user]}</b>
+        </div>
+        <button type="button" className="round drawer__close" aria-label="Fechar menu" onClick={onClose} autoFocus>
+          ×
+        </button>
+      </div>
+      <nav className="drawer__items">
+        <button type="button" className="drawer__item" onClick={onPassword}>Trocar senha</button>
+        <button type="button" className="drawer__item drawer__item--out" onClick={onLogout}>Sair</button>
+      </nav>
+    </dialog>
+  );
+}
+
 function Choice({ name, value, options, onChange }) {
   return (
     <div className="choice" role="radiogroup">
@@ -45,7 +82,8 @@ const TIMES = Array.from({ length: (24 - FIRST_HOUR) * 4 + 1 }, (_, i) => FIRST_
 
 /**
  * Create or change a task. `task` is an existing task, or a draft { day, start, end, who }.
- * onSave(fields, weekly) and onDelete() return promises; errors show in the form.
+ * onSave(fields, weekly, scope) and onDelete(scope) return promises; errors show in the form.
+ * scope, for an existing weekly task: 'week' (only the week shown) or 'onward' (it and later).
  */
 export function TaskEditor({ task, isNew, days, weekLabel, onSave, onDelete, onClose }) {
   const [f, setF] = useState(() => ({
@@ -58,6 +96,7 @@ export function TaskEditor({ task, isNew, days, weekLabel, onSave, onDelete, onC
     priority: task.priority ?? false,
   }));
   const [weekly, setWeekly] = useState(isNew ? true : task.weekly);
+  const [scope, setScope] = useState('week');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (v) => setF((prev) => ({ ...prev, [k]: v }));
@@ -77,12 +116,16 @@ export function TaskEditor({ task, isNew, days, weekLabel, onSave, onDelete, onC
   function submit(e) {
     e.preventDefault();
     if (f.end <= f.start) return setError('O fim deve ser depois do início.');
-    act(() => onSave({ ...f, title: f.title.trim(), priority: f.kind !== 'work' && f.priority }, weekly));
+    act(() => onSave({ ...f, title: f.title.trim(), priority: f.kind !== 'work' && f.priority }, weekly, scope));
   }
 
   function remove() {
-    const scope = task.weekly ? `de ${weekLabel} em diante (as semanas anteriores ficam como estão)` : 'desta semana';
-    if (window.confirm(`Excluir "${task.title}" ${scope}?`)) act(onDelete);
+    const which = !task.weekly
+      ? 'desta semana'
+      : scope === 'week'
+        ? `só na semana de ${weekLabel} (as outras semanas ficam como estão)`
+        : `de ${weekLabel} em diante (as semanas anteriores ficam como estão)`;
+    if (window.confirm(`Excluir "${task.title}" ${which}?`)) act(() => onDelete(scope));
   }
 
   return (
@@ -130,8 +173,10 @@ export function TaskEditor({ task, isNew, days, weekLabel, onSave, onDelete, onC
         {f.kind !== 'work' && (
           <label className="checkline">
             <input type="checkbox" checked={f.priority} onChange={(e) => set('priority')(e.target.checked)} />
-            Prioridade alta
-            <span className="hint">aparece em “Atenção” até ser feita</span>
+            <span className="checkline__text">
+              Prioridade alta
+              <span className="hint">Aparece em “Atenção” até ser feita.</span>
+            </span>
           </label>
         )}
 
@@ -145,12 +190,23 @@ export function TaskEditor({ task, isNew, days, weekLabel, onSave, onDelete, onC
               options={[['yes', 'Toda semana'], ['no', `Só em ${weekLabel}`]]}
             />
           </fieldset>
+        ) : task.weekly ? (
+          <fieldset className="field">
+            <legend>Tarefa semanal: alterar</legend>
+            <Choice
+              name="scope"
+              value={scope}
+              onChange={setScope}
+              options={[['week', 'Só esta semana'], ['onward', 'Esta e as próximas']]}
+            />
+            <span className="hint">
+              {scope === 'week'
+                ? `Muda ou exclui só em ${weekLabel}. As outras semanas ficam como estão.`
+                : `Vale de ${weekLabel} em diante. As semanas anteriores ficam como estão.`}
+            </span>
+          </fieldset>
         ) : (
-          <p className="hint">
-            {task.weekly
-              ? `Tarefa semanal: a mudança vale de ${weekLabel} em diante. As semanas anteriores ficam como estão.`
-              : `Só nesta semana (${weekLabel}).`}
-          </p>
+          <p className="hint">Só nesta semana ({weekLabel}).</p>
         )}
 
         {error && <p className="form__error" role="alert">{error}</p>}

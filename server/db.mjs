@@ -84,7 +84,8 @@ export function openDb(file, seedFile) {
   if (broken.length) throw new Error(`Foreign key check failed: ${JSON.stringify(broken)}`);
   db.exec('PRAGMA foreign_keys = ON');
 
-  if (seedFile && db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n === 0) {
+  // Seed only a brand-new database: an emptied one (the people cleared it) stays empty.
+  if (seedFile && version === 0 && db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n === 0) {
     const tasks = JSON.parse(readFileSync(seedFile, 'utf8'));
     const insert = db.prepare(
       'INSERT INTO tasks (id, day, who, kind, title, start_h, end_h, from_week) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -156,6 +157,8 @@ function makeStore(db) {
        WHERE id = :id`,
     ),
     endAt: db.prepare('UPDATE tasks SET until_week = ? WHERE id = ?'),
+    startAt: db.prepare('UPDATE tasks SET from_week = ? WHERE id = ?'),
+    moveMark: db.prepare('UPDATE completions SET task_id = ? WHERE task_id = ? AND week = ?'),
     remove: db.prepare('DELETE FROM tasks WHERE id = ?'),
     removeMarks: db.prepare('DELETE FROM completions WHERE task_id = ?'),
     removeMarksFrom: db.prepare('DELETE FROM completions WHERE task_id = ? AND week >= ?'),
@@ -167,6 +170,29 @@ function makeStore(db) {
     ),
     ping: db.prepare('SELECT 1 AS ok'),
   };
+
+  // Take one week out of a weekly task that shows in it, keeping the weeks before and after.
+  // The weeks after go on as a copy (new id) that takes their marks; this week's mark stays
+  // on `t.id` for the caller to move or drop.
+  function carveWeek(t, week) {
+    const after = addDays(week, 7);
+    const tail = t.until_week === null || t.until_week > after;
+    if (t.from_week >= week) {
+      // Starts this week: it simply starts a week later (or, with nothing left, the caller drops it).
+      if (tail) q.startAt.run(after, t.id);
+      return { keep: tail };
+    }
+    q.endAt.run(week, t.id);
+    if (tail) {
+      const copy = newId();
+      q.insert.run({
+        id: copy, day: t.day, who: t.who, kind: t.kind, title: t.title, start: t.start_h, end: t.end_h,
+        priority: t.priority, from_week: after, until_week: t.until_week, week: null,
+      });
+      q.moveMarksFrom.run(copy, t.id, after);
+    }
+    return { keep: true };
+  }
 
   const store = {
     // Tasks shown in a week, each with weekly: true/false.
@@ -201,13 +227,23 @@ function makeStore(db) {
       return store.taskInWeek(id, week);
     },
 
-    // Change a task as seen in `week`. A weekly task that started before `week` is split: the
-    // old version ends before `week`, a new one starts there and takes over the marks from
-    // `week` on. Returns the task as it now is in `week`.
-    editTask(id, input, week) {
+    // Change a task as seen in `week`.
+    // scope 'onward' (default): a weekly task that started before `week` is split: the old
+    //   version ends before `week`, a new one starts there and takes over the marks from `week` on.
+    // scope 'week': a weekly task loses this one week, and a one-off task with the new fields
+    //   (and this week's mark) takes its place; other weeks stay as they were.
+    // Returns the task as it now is in `week`.
+    editTask(id, input, week, scope = 'onward') {
       const fields = dbFields(input);
       return tx(db, () => {
         const t = q.task.get(id);
+        if (t.week === null && scope === 'week') {
+          const one = newId();
+          q.insert.run({ id: one, ...fields, from_week: null, until_week: null, week });
+          q.moveMark.run(one, id, week);
+          if (!carveWeek(t, week).keep) q.remove.run(id);
+          return store.taskInWeek(one, week);
+        }
         // One-off, or a weekly task that starts this week: change it in place.
         if (t.week !== null || t.from_week >= week) {
           q.update.run({ id, ...fields });
@@ -221,10 +257,19 @@ function makeStore(db) {
       });
     },
 
-    // Delete a task as seen in `week`: a one-off goes; a weekly task stops showing from `week` on.
-    deleteTask(id, week) {
+    // Delete a task as seen in `week`: a one-off goes. A weekly task stops showing from `week` on
+    // (scope 'onward', default) or only in `week` (scope 'week').
+    deleteTask(id, week, scope = 'onward') {
       tx(db, () => {
         const t = q.task.get(id);
+        if (t.week === null && scope === 'week') {
+          q.unmark.run(week, id);
+          if (!carveWeek(t, week).keep) {
+            q.removeMarks.run(id);
+            q.remove.run(id);
+          }
+          return;
+        }
         if (t.week !== null || t.from_week >= week) {
           q.removeMarks.run(id);
           q.remove.run(id);

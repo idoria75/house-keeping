@@ -75,3 +75,10 @@ Written 2026-12-16 while building the alpha. What the alpha does now is in brack
 - "Atenção" view: high-priority tasks to do and late tasks. Priority is a flag set per
   task (assumed meaning of "higher priority"); late = not done and its end time passed,
   shown week only (assumed). Open: also list last week's undone tasks?
+- All tasks cleared to start fresh (backup `pre-clear-2026-12-16.db`); the design's seed
+  tasks now load only into a brand-new database.
+- Weekly tasks: edit or delete "Só esta semana" or "Esta e as próximas". The editor starts
+  on "Só esta semana" (assumed: the choice that changes the least).
+- "Prioridade alta": its explanation now sits on its own line.
+- User settings ("Trocar senha", "Sair") moved to a side menu, opened by the round button
+  with the person's initial.

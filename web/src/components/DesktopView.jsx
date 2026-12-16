@@ -1,5 +1,5 @@
 // Desktop: the week grid from Main.dc.html, or the card lists.
-import { DayColumn, EditBar, HourLabels, Legend, Me, PeopleRow, Progress, Tools, ViewTabs, WeekNav } from './parts.jsx';
+import { DayColumn, EditBar, HourLabels, Legend, MenuButton, PeopleRow, Progress, Tools, ViewTabs, WeekNav } from './parts.jsx';
 import { AttentionList, WeekList } from './ListView.jsx';
 
 export default function DesktopView({ b }) {
@@ -20,12 +20,13 @@ export default function DesktopView({ b }) {
             <span className="desk__sep" />
             <WeekNav onToday={b.onToday} onPrev={b.onPrev} onNext={b.onNext} />
             <span className="desk__range">{b.range}</span>
+            <span className="desk__sep" />
+            <MenuButton user={b.user} onClick={b.onMenu} />
           </div>
         </header>
 
         <div className="desk__bar">
           <ViewTabs b={b} gridLabel="Semana" />
-          <Me user={b.user} onPassword={b.onPassword} onLogout={b.onLogout} />
         </div>
 
         {b.view === 'grid' && (

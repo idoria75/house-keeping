@@ -132,6 +132,13 @@ function send(res, status, body, headers = {}) {
   res.end(data);
 }
 
+// For a weekly task: 'week' = only the week shown, 'onward' = from it on (the default).
+function scopeParam(v) {
+  if (v === undefined || v === null) return 'onward';
+  if (v !== 'week' && v !== 'onward') throw new HttpError(400, '"scope" deve ser "week" ou "onward".');
+  return v;
+}
+
 async function readJson(req) {
   // A JSON content type also blocks cross-site form posts (they cannot set it).
   if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) {
@@ -301,12 +308,13 @@ export function createApp({ store, passwords, secret, staticDir }) {
         return send(res, 200, { week, taskId, mark });
       }
       if (method === 'PATCH') {
-        const changed = store.editTask(taskId, taskFields(await readJson(req)), week);
+        const body = await readJson(req);
+        const changed = store.editTask(taskId, taskFields(body), week, scopeParam(body.scope));
         broadcast({ type: 'tasks', week, by: user });
         return send(res, 200, { task: changed });
       }
       if (method === 'DELETE') {
-        store.deleteTask(taskId, week);
+        store.deleteTask(taskId, week, scopeParam(url.searchParams.get('scope') ?? undefined));
         broadcast({ type: 'tasks', week, by: user });
         return send(res, 204);
       }
