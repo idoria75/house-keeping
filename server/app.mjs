@@ -3,6 +3,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DAY_END, DAY_START } from './db.mjs';
 
 export const USERS = ['ivan', 'thai'];
 const COOKIE = 'ns_session';
@@ -32,7 +33,8 @@ const SECURITY_HEADERS = {
     "default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
-// ---- sessions: "<user>.<expiry seconds>.<hmac>" in an HttpOnly cookie ----
+// ---- sessions: "<user>.<password version>.<expiry seconds>.<hmac>" in an HttpOnly cookie ----
+// Changing a password raises its version, which ends the other sessions of that person.
 
 const hmac = (secret, value) => crypto.createHmac('sha256', secret).update(value).digest('base64url');
 
@@ -43,19 +45,40 @@ function sameText(a, b) {
   return crypto.timingSafeEqual(ha, hb);
 }
 
-export function makeToken(secret, user, now = Date.now()) {
-  const value = `${user}.${Math.floor(now / 1000) + SESSION_DAYS * 86400}`;
+export function makeToken(secret, user, version = 0, now = Date.now()) {
+  const value = `${user}.${version}.${Math.floor(now / 1000) + SESSION_DAYS * 86400}`;
   return `${value}.${hmac(secret, value)}`;
 }
 
+// Returns { user, version } or null. Alpha tokens ("<user>.<exp>.<hmac>") count as version 0.
 export function readToken(secret, token, now = Date.now()) {
   const parts = String(token || '').split('.');
-  if (parts.length !== 3) return null;
-  const [user, exp, mac] = parts;
-  if (!USERS.includes(user) || !/^\d+$/.test(exp)) return null;
-  if (!sameText(mac, hmac(secret, `${user}.${exp}`))) return null;
+  if (parts.length === 3) parts.splice(1, 0, null);
+  if (parts.length !== 4) return null;
+  const [user, version, exp, mac] = parts;
+  if (!USERS.includes(user) || !/^\d+$/.test(exp) || (version !== null && !/^\d+$/.test(version))) return null;
+  const signed = version === null ? `${user}.${exp}` : `${user}.${version}.${exp}`;
+  if (!sameText(mac, hmac(secret, signed))) return null;
   if (Number(exp) * 1000 < now) return null;
-  return user;
+  return { user, version: Number(version ?? 0) };
+}
+
+// ---- passwords set in the app: scrypt ----
+
+const SCRYPT = { N: 16384, r: 8, p: 1 };
+
+export function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(password, salt, 32, SCRYPT);
+  return `scrypt$${SCRYPT.N}$${salt.toString('base64url')}$${hash.toString('base64url')}`;
+}
+
+export function checkHash(password, stored) {
+  const [alg, n, salt, hash] = String(stored).split('$');
+  if (alg !== 'scrypt') return false;
+  const want = Buffer.from(hash, 'base64url');
+  const got = crypto.scryptSync(password, Buffer.from(salt, 'base64url'), want.length, { ...SCRYPT, N: Number(n) });
+  return crypto.timingSafeEqual(got, want);
 }
 
 function cookies(req) {
@@ -73,6 +96,21 @@ export function isMonday(s) {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s && d.getUTCDay() === 1;
+}
+
+const quarter = (x) => typeof x === 'number' && Number.isFinite(x) && Number.isInteger(x * 4);
+
+// Checks a task from a request body; returns the clean fields.
+function taskFields(b) {
+  const title = typeof b.title === 'string' ? b.title.trim().replace(/\s+/g, ' ') : '';
+  if (!title || title.length > 60) throw new HttpError(400, 'O nome deve ter de 1 a 60 letras.');
+  if (!['ivan', 'thai', 'both'].includes(b.who)) throw new HttpError(400, 'Escolha de quem é a tarefa.');
+  if (!['duty', 'leisure', 'work'].includes(b.kind)) throw new HttpError(400, 'Escolha o tipo da tarefa.');
+  if (!Number.isInteger(b.day) || b.day < 0 || b.day > 6) throw new HttpError(400, 'Escolha o dia.');
+  if (!quarter(b.start) || !quarter(b.end) || b.start < DAY_START || b.end > DAY_END || b.end <= b.start) {
+    throw new HttpError(400, `Horário inválido: entre ${DAY_START}h e ${DAY_END}h, de 15 em 15 minutos, fim depois do início.`);
+  }
+  return { title, who: b.who, kind: b.kind, day: b.day, start: b.start, end: b.end };
 }
 
 class HttpError extends Error {
@@ -136,7 +174,22 @@ export function createApp({ store, passwords, secret, staticDir }) {
   }
 
   function sessionUser(req) {
-    return readToken(secret, cookies(req)[COOKIE]);
+    const t = readToken(secret, cookies(req)[COOKIE]);
+    return t && t.version === store.password(t.user).version ? t.user : null;
+  }
+
+  function checkPassword(user, password) {
+    if (typeof password !== 'string') return false;
+    const { hash } = store.password(user);
+    return hash ? checkHash(password, hash) : sameText(password, passwords[user]);
+  }
+
+  const sessionCookie = (user) =>
+    `${COOKIE}=${makeToken(secret, user, store.password(user).version)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`;
+
+  function weekParam(w) {
+    if (!isMonday(w)) throw new HttpError(400, 'A semana deve ser uma segunda-feira (AAAA-MM-DD).');
+    return w;
   }
 
   function requireUser(req) {
@@ -173,13 +226,12 @@ export function createApp({ store, passwords, secret, staticDir }) {
       const { user, password } = await readJson(req);
       if (!USERS.includes(user)) throw new HttpError(400, 'Quem é você?');
       if (locked(user)) throw new HttpError(429, 'Muitas tentativas. Espere 15 minutos.');
-      if (typeof password !== 'string' || !sameText(password, passwords[user])) {
+      if (!checkPassword(user, password)) {
         fail(user);
         throw new HttpError(401, 'Senha errada.');
       }
       failures.delete(user);
-      const cookie = `${COOKIE}=${makeToken(secret, user)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`;
-      return send(res, 200, { user }, { 'Set-Cookie': cookie });
+      return send(res, 200, { user }, { 'Set-Cookie': sessionCookie(user) });
     }
 
     if (pathname === '/api/logout' && method === 'POST') {
@@ -189,27 +241,74 @@ export function createApp({ store, passwords, secret, staticDir }) {
     // Everything below needs a session.
     const user = requireUser(req);
 
-    if (pathname === '/api/tasks' && method === 'GET') {
-      return send(res, 200, store.tasks());
+    if (pathname === '/api/password' && method === 'POST') {
+      const { current, next } = await readJson(req);
+      if (locked(user)) throw new HttpError(429, 'Muitas tentativas. Espere 15 minutos.');
+      if (!checkPassword(user, current)) {
+        fail(user);
+        throw new HttpError(400, 'A senha atual está errada.');
+      }
+      if (typeof next !== 'string' || next.length < 8 || next.length > 200) {
+        throw new HttpError(400, 'A nova senha deve ter de 8 a 200 caracteres.');
+      }
+      failures.delete(user);
+      store.setPassword(user, hashPassword(next));
+      // New cookie for this device; the person's other sessions end.
+      return send(res, 200, { user }, { 'Set-Cookie': sessionCookie(user) });
+    }
+
+    if (pathname === '/api/stats' && method === 'GET') {
+      const to = weekParam(url.searchParams.get('to'));
+      const count = Number(url.searchParams.get('weeks') || 8);
+      if (!Number.isInteger(count) || count < 1 || count > 52) throw new HttpError(400, 'weeks: de 1 a 52.');
+      return send(res, 200, { weeks: store.stats(to, count) });
     }
 
     let m = pathname.match(/^\/api\/weeks\/([^/]+)$/);
     if (m && method === 'GET') {
-      if (!isMonday(m[1])) throw new HttpError(400, 'A semana deve ser uma segunda-feira (AAAA-MM-DD).');
-      return send(res, 200, { week: m[1], done: store.week(m[1]) });
+      const week = weekParam(m[1]);
+      return send(res, 200, { week, tasks: store.tasks(week), done: store.marks(week) });
+    }
+
+    m = pathname.match(/^\/api\/weeks\/([^/]+)\/tasks$/);
+    if (m && method === 'POST') {
+      const week = weekParam(m[1]);
+      const body = await readJson(req);
+      const task = store.addTask(taskFields(body), week, body.weekly !== false);
+      broadcast({ type: 'tasks', week, by: user });
+      return send(res, 201, { task });
     }
 
     m = pathname.match(/^\/api\/weeks\/([^/]+)\/tasks\/([^/]+)$/);
-    if (m && method === 'PUT') {
-      const week = m[1];
-      const taskId = decodeURIComponent(m[2]);
-      if (!isMonday(week)) throw new HttpError(400, 'A semana deve ser uma segunda-feira (AAAA-MM-DD).');
-      if (!store.hasTask(taskId)) throw new HttpError(404, 'Tarefa não encontrada.');
-      const { done } = await readJson(req);
-      if (typeof done !== 'boolean') throw new HttpError(400, '"done" deve ser true ou false.');
-      const mark = store.setDone(week, taskId, done, user);
-      broadcast({ type: 'mark', week, taskId, mark });
-      return send(res, 200, { week, taskId, mark });
+    if (m) {
+      const week = weekParam(m[1]);
+      let taskId;
+      try {
+        taskId = decodeURIComponent(m[2]);
+      } catch {
+        throw new HttpError(400, 'Endereço inválido.');
+      }
+      const task = store.taskInWeek(taskId, week);
+      if (!task) throw new HttpError(404, 'Tarefa não encontrada nesta semana.');
+
+      if (method === 'PUT') {
+        const { done } = await readJson(req);
+        if (typeof done !== 'boolean') throw new HttpError(400, '"done" deve ser true ou false.');
+        if (task.kind === 'work') throw new HttpError(400, 'Trabalho não se marca como feito.');
+        const mark = store.setDone(week, taskId, done, user);
+        broadcast({ type: 'mark', week, taskId, mark });
+        return send(res, 200, { week, taskId, mark });
+      }
+      if (method === 'PATCH') {
+        const changed = store.editTask(taskId, taskFields(await readJson(req)), week);
+        broadcast({ type: 'tasks', week, by: user });
+        return send(res, 200, { task: changed });
+      }
+      if (method === 'DELETE') {
+        store.deleteTask(taskId, week);
+        broadcast({ type: 'tasks', week, by: user });
+        return send(res, 204);
+      }
     }
 
     if (pathname === '/api/stream' && method === 'GET') {

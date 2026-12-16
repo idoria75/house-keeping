@@ -7,18 +7,24 @@ async function call(method, url, body) {
     headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({}));
+  const data = res.status === 204 ? {} : await res.json().catch(() => ({}));
   if (res.status === 401 && url !== '/api/login') throw new AuthError(data.error || 'Entre de novo.');
   if (!res.ok) throw new Error(data.error || `Erro ${res.status}`);
   return data;
 }
 
+const taskUrl = (week, id) => `/api/weeks/${week}/tasks/${encodeURIComponent(id)}`;
+
 export const api = {
   session: () => call('GET', '/api/session'),
   login: (user, password) => call('POST', '/api/login', { user, password }),
   logout: () => call('POST', '/api/logout', {}),
-  tasks: () => call('GET', '/api/tasks'),
+  changePassword: (current, next) => call('POST', '/api/password', { current, next }),
+  // { week, tasks, done }
   week: (week) => call('GET', `/api/weeks/${week}`),
-  setDone: (week, taskId, done) =>
-    call('PUT', `/api/weeks/${week}/tasks/${encodeURIComponent(taskId)}`, { done }),
+  setDone: (week, id, done) => call('PUT', taskUrl(week, id), { done }),
+  addTask: (week, fields, weekly) => call('POST', `/api/weeks/${week}/tasks`, { ...fields, weekly }),
+  editTask: (week, id, fields) => call('PATCH', taskUrl(week, id), fields),
+  deleteTask: (week, id) => call('DELETE', taskUrl(week, id)),
+  stats: (to, weeks) => call('GET', `/api/stats?to=${to}&weeks=${weeks}`),
 };

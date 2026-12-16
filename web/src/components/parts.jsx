@@ -1,6 +1,8 @@
 // Pieces shared by the desktop and mobile layouts.
+import { useMemo } from 'react';
 import { COLORS, DONE, FIRST_HOUR, HOUR_ROWS, LEGEND, NAMES } from '../lib/theme.js';
 import { fmtHour } from '../lib/dates.js';
+import { layoutDay } from '../lib/layout.js';
 
 const Chevron = ({ dir }) => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -21,6 +23,27 @@ export function WeekNav({ onToday, onPrev, onNext }) {
       <button type="button" className="round" onClick={onPrev} aria-label="Semana anterior"><Chevron dir="left" /></button>
       <button type="button" className="round" onClick={onNext} aria-label="Próxima semana"><Chevron dir="right" /></button>
     </>
+  );
+}
+
+export function Tools({ b }) {
+  return (
+    <>
+      <button type="button" className={`pill pill--small${b.editing ? ' pill--on' : ''}`} aria-pressed={b.editing} onClick={b.onToggleEditing}>
+        {b.editing ? 'Concluir edição' : 'Editar'}
+      </button>
+      <a className="pill pill--small" href="#/numeros">Números</a>
+    </>
+  );
+}
+
+export function EditBar({ b }) {
+  if (!b.editing) return null;
+  return (
+    <div className="editbar" role="status">
+      <span>Toque numa tarefa para mudar, ou num espaço vazio para criar.</span>
+      <button type="button" className="pill pill--small" onClick={() => b.onNewTask()}>+ Nova tarefa</button>
+    </div>
   );
 }
 
@@ -47,10 +70,11 @@ export function Legend({ children }) {
   );
 }
 
-export function Me({ user, onLogout }) {
+export function Me({ user, onPassword, onLogout }) {
   return (
     <span className="me">
       Você: <b>{NAMES[user]}</b> ·{' '}
+      <button type="button" className="link" onClick={onPassword}>Senha</button> ·{' '}
       <button type="button" className="link" onClick={onLogout}>Sair</button>
     </span>
   );
@@ -58,7 +82,7 @@ export function Me({ user, onLogout }) {
 
 export function HourLabels() {
   return (
-    <div>
+    <div className="hours">
       {Array.from({ length: HOUR_ROWS }, (_, n) => (
         <div key={n} className="hour">{FIRST_HOUR + n}h</div>
       ))}
@@ -75,48 +99,98 @@ export function PeopleRow() {
   );
 }
 
-export function DayColumn({ day, marks, variant, onToggle }) {
+const nowHour = (now) => now.getHours() + now.getMinutes() / 60;
+
+export function DayColumn({ day, done, variant, editing, now, onToggle, onEditTask, onNewTask }) {
+  const places = useMemo(() => layoutDay(day.tasks), [day.tasks]);
+  const h = nowHour(now);
+
+  // Edit mode: a tap on empty space creates a task there (left half Ivan, right half Thai).
+  function onColumnClick(e) {
+    if (!editing || e.target !== e.currentTarget) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const hourPx = r.height / HOUR_ROWS;
+    const start = Math.min(23, FIRST_HOUR + Math.floor(((e.clientY - r.top) / hourPx) * 2) / 2);
+    onNewTask({ day: day.index, start, end: start + 1, who: e.clientX - r.left < r.width / 2 ? 'ivan' : 'thai' });
+  }
+
   return (
-    <div className={`col${day.isToday ? ' col--today' : ''}`}>
+    <div className={`col${day.isToday ? ' col--today' : ''}${editing ? ' col--editing' : ''}`} onClick={onColumnClick}>
       {day.tasks.map((t) => (
-        <TaskBlock key={t.id} task={t} mark={marks?.[t.id]} dayName={day.name} variant={variant} onToggle={onToggle} loading={!marks} />
+        <TaskBlock
+          key={t.id}
+          task={t}
+          place={places.get(t.id)}
+          mark={done?.[t.id]}
+          dayName={day.name}
+          variant={variant}
+          editing={editing}
+          loading={!done}
+          onClick={() => (editing ? onEditTask(t) : onToggle(t))}
+        />
       ))}
+      {day.isToday && h >= FIRST_HOUR && (
+        <div className="nowline" style={{ top: `calc(${h - FIRST_HOUR} * var(--hh))` }} aria-hidden="true" />
+      )}
     </div>
   );
 }
 
-function TaskBlock({ task, mark, dayName, variant, onToggle, loading }) {
-  const ok = Boolean(mark);
+function TaskBlock({ task, place, mark, dayName, variant, editing, loading, onClick }) {
+  const work = task.kind === 'work';
+  const ok = Boolean(mark) && !work;
   const [bg, fg] = ok ? DONE : COLORS[`${task.who}-${task.kind}`];
-  const both = task.who === 'both';
   const style = {
     top: `calc((${task.start} - ${FIRST_HOUR}) * var(--hh) + 1px)`,
     height: `calc(${task.end - task.start} * var(--hh) - 2px)`,
-    left: task.who === 'thai' ? 'calc(50% + 1px)' : '2px',
-    width: both ? 'calc(100% - 4px)' : 'calc(50% - 3px)',
+    left: `calc(${place.left * 100}% + 2px)`,
+    width: `calc(${place.width * 100}% - 3px)`,
     background: bg,
     color: fg,
   };
   const by = ok ? NAMES[mark.by] || mark.by : '';
-  const label = `${task.title}, ${NAMES[task.who]}, ${dayName} ${fmtHour(task.start)}${ok ? `, concluída por ${by}` : ''}`;
+  const when = `${fmtHour(task.start)}–${fmtHour(task.end)}`;
+  const short = task.end - task.start < 1;
+  const body = (
+    <>
+      <span className="task__title">
+        {ok && short && <Check />} {task.title}
+      </span>
+      {ok && !short && (
+        <span className="task__done">
+          <Check /> Feito{task.who === 'both' ? ` · ${by}` : ''}
+        </span>
+      )}
+      <span className="task__time">{when}</span>
+      {variant === 'mobile' && <span className="task__who">{NAMES[task.who]}{work ? ' · trabalho' : ''}</span>}
+    </>
+  );
+  const cls = `task task--${variant}${work ? ' task--work' : ''}${editing ? ' task--editing' : ''}`;
 
+  // Work cannot be ticked: outside edit mode it is a plain block, not a button.
+  if (work && !editing) {
+    return (
+      <div className={cls} style={style} title={`${task.title}, ${NAMES[task.who]}, ${when} (não conta)`}>
+        {body}
+      </div>
+    );
+  }
+
+  const label = editing
+    ? `Editar ${task.title}, ${NAMES[task.who]}, ${dayName} ${fmtHour(task.start)}`
+    : `${task.title}, ${NAMES[task.who]}, ${dayName} ${fmtHour(task.start)}${ok ? `, concluída por ${by}` : ''}`;
   return (
     <button
       type="button"
-      className={`task task--${variant}`}
+      className={cls}
       style={style}
-      aria-pressed={ok}
+      aria-pressed={editing ? undefined : ok}
       aria-label={label}
       aria-busy={loading || undefined}
-      title={ok ? `Feito por ${by}` : undefined}
-      onClick={() => onToggle(task)}
+      title={`${task.title}, ${when}${ok ? ` · feito por ${by}` : ""}`}
+      onClick={onClick}
     >
-      <span className="task__title">{task.title}</span>
-      {ok && (
-        <span className="task__done"><Check /> Feito</span>
-      )}
-      <span className="task__time">{fmtHour(task.start)}–{fmtHour(task.end)}</span>
-      {variant === 'mobile' && <span className="task__who">{NAMES[task.who]}</span>}
+      {body}
     </button>
   );
 }

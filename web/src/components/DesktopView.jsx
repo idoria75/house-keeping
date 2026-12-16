@@ -1,5 +1,5 @@
 // Week view from Main.dc.html: Monday to Sunday side by side.
-import { DayColumn, HourLabels, Legend, Me, PeopleRow, Progress, WeekNav } from './parts.jsx';
+import { DayColumn, EditBar, HourLabels, Legend, Me, PeopleRow, Progress, Tools, WeekNav } from './parts.jsx';
 
 export default function DesktopView({ b }) {
   return (
@@ -15,14 +15,18 @@ export default function DesktopView({ b }) {
             <Progress done={b.doneCount} total={b.taskCount} />
           </div>
           <div className="desk__nav">
+            <Tools b={b} />
+            <span className="desk__sep" />
             <WeekNav onToday={b.onToday} onPrev={b.onPrev} onNext={b.onNext} />
             <span className="desk__range">{b.range}</span>
           </div>
         </header>
 
         <Legend>
-          <Me user={b.user} onLogout={b.onLogout} />
+          <Me user={b.user} onPassword={b.onPassword} onLogout={b.onLogout} />
         </Legend>
+
+        <EditBar b={b} />
 
         <div className="desk__scroll">
           <div className="desk__grid">
@@ -32,7 +36,7 @@ export default function DesktopView({ b }) {
                 <div key={d.index} className="dayhead">
                   <span className="dayhead__name">{d.name}</span>
                   <span className={`num${d.isToday ? ' num--filled' : ''}`}>{d.date.getDate()}</span>
-                  <span className="dayhead__progress">{d.doneCount}/{d.tasks.length} feitas</span>
+                  <span className="dayhead__progress">{d.doneCount}/{d.countable} feitas</span>
                   <PeopleRow />
                 </div>
               ))}
@@ -40,7 +44,17 @@ export default function DesktopView({ b }) {
             <div className="desk__row">
               <HourLabels />
               {b.days.map((d) => (
-                <DayColumn key={d.index} day={d} marks={b.marks} variant="desktop" onToggle={b.onToggle} />
+                <DayColumn
+                  key={d.index}
+                  day={d}
+                  done={b.done}
+                  variant="desktop"
+                  editing={b.editing}
+                  now={b.now}
+                  onToggle={b.onToggle}
+                  onEditTask={b.onEditTask}
+                  onNewTask={b.onNewTask}
+                />
               ))}
             </div>
           </div>
