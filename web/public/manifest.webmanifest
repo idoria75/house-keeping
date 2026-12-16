@@ -1,6 +1,6 @@
 {
-  "name": "Nossa semana",
-  "short_name": "Semana",
+  "name": "Tarefas",
+  "short_name": "Tarefas",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",

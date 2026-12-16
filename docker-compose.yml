@@ -1,4 +1,4 @@
-# tarefas ("Nossa semana"): shared weekly planner for Ivan and Thai.
+# Tarefas: shared weekly planner for Ivan and Thai.
 # Run from this folder: docker compose up -d --build
 name: tarefas
 

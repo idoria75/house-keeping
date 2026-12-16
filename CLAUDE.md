@@ -1,7 +1,7 @@
-# tarefas ("Nossa semana")
+# tarefas
 
-Shared weekly planner for Ivan and Thai. App title "Nossa semana"; folder, project and
-address are `tarefas`. Built 2026-12-16 from the Claude Design file
+Shared weekly planner for Ivan and Thai, named "Tarefas" (was "Nossa semana" until
+2026-12-16). Folder, project and address are `tarefas`. Built 2026-12-16 from the Claude Design file
 https://claude.ai/artifact/HHDdHn6XG5WC7mLgwZif6V (`project/Main.dc.html` desktop,
 `project/Mobile.dc.html` mobile). Decisions from the post-alpha interview: `QUESTIONS.md`.
 
@@ -26,7 +26,11 @@ UI text is Portuguese (pt-BR). Code, comments and these notes are English.
     week 2026-12-14 only when the tasks table is empty.
   - `app.mjs` API, login, live updates, static files. `GET /health` (no login).
   - `backup.mjs`, `reset-password.mjs` are run by hand or by the timer.
-- `web/` React + Vite. Width >= 900px shows the week, narrower shows one day.
+- `web/` React + Vite. Three views, chosen per device (localStorage `tarefas-visao`):
+  - grid: the week (width >= 900px) or one day (narrower), as in the design;
+  - "Lista": the week's cards sorted by day and time, without work. Circle marks done,
+    tap on the card edits. On the phone the day strip jumps to that day.
+  - "Atenção": high-priority tasks still to do, then late tasks.
   `#/numeros` is the stats page.
 
 ### Tasks
@@ -36,6 +40,10 @@ UI text is Portuguese (pt-BR). Code, comments and these notes are English.
 - Adding, editing or deleting a weekly task takes effect from the week shown in the app.
   An edit splits the task (old version ends, new one starts, later marks move over), so
   past weeks and their stats never change.
+- `priority` (0/1, schema v3): "Prioridade alta", set in the task editor. Shown as "!" on the
+  grid and as a badge on cards. Work cannot have it.
+- Late (client only, `web/src/lib/tasks.js`): not done, not work, and its end time has
+  passed. Only the shown week is looked at.
 - Kinds: `duty`, `leisure`, `work`. Work is drawn striped, cannot be marked and is left
   out of every total.
 - Layout (`web/src/lib/layout.js`): Ivan left half, Thai right, joint full width. If one

@@ -1,5 +1,5 @@
 [Unit]
-Description=Tarefas (Nossa semana) database backup
+Description=Tarefas database backup
 
 [Service]
 Type=oneshot

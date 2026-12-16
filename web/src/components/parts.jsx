@@ -26,19 +26,41 @@ export function WeekNav({ onToday, onPrev, onNext }) {
   );
 }
 
+// Editing on the grid needs a mode; in the lists a tap on a card edits it.
 export function Tools({ b }) {
   return (
     <>
-      <button type="button" className={`pill pill--small${b.editing ? ' pill--on' : ''}`} aria-pressed={b.editing} onClick={b.onToggleEditing}>
-        {b.editing ? 'Concluir edição' : 'Editar'}
-      </button>
+      {b.view === 'grid' && (
+        <button type="button" className={`pill pill--small${b.editing ? ' pill--on' : ''}`} aria-pressed={b.editing} onClick={b.onToggleEditing}>
+          {b.editing ? 'Concluir edição' : 'Editar'}
+        </button>
+      )}
       <a className="pill pill--small" href="#/numeros">Números</a>
     </>
   );
 }
 
+export function ViewTabs({ b, gridLabel }) {
+  const n = b.attention.late.length + b.attention.priority.length;
+  const options = [
+    ['grid', gridLabel],
+    ['list', 'Lista'],
+    ['attention', n ? `Atenção · ${n}` : 'Atenção'],
+  ];
+  return (
+    <div className="choice choice--small viewtabs" role="radiogroup" aria-label="Visão">
+      {options.map(([id, label]) => (
+        <label key={id} className="choice__opt">
+          <input type="radio" name="view" checked={b.view === id} onChange={() => b.onView(id)} />
+          {label}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function EditBar({ b }) {
-  if (!b.editing) return null;
+  if (!b.editing || b.view !== 'grid') return null;
   return (
     <div className="editbar" role="status">
       <span>Toque numa tarefa para mudar, ou num espaço vazio para criar.</span>
@@ -154,7 +176,8 @@ function TaskBlock({ task, place, mark, dayName, variant, editing, loading, onCl
   const body = (
     <>
       <span className="task__title">
-        {ok && short && <Check />} {task.title}
+        {ok && short && <Check />}
+        {task.priority && !ok && <span className="task__prio" title="Prioridade alta">!</span>} {task.title}
       </span>
       {ok && !short && (
         <span className="task__done">

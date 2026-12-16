@@ -110,7 +110,8 @@ function taskFields(b) {
   if (!quarter(b.start) || !quarter(b.end) || b.start < DAY_START || b.end > DAY_END || b.end <= b.start) {
     throw new HttpError(400, `Horário inválido: entre ${DAY_START}h e ${DAY_END}h, de 15 em 15 minutos, fim depois do início.`);
   }
-  return { title, who: b.who, kind: b.kind, day: b.day, start: b.start, end: b.end };
+  if (b.priority !== undefined && typeof b.priority !== 'boolean') throw new HttpError(400, '"priority" deve ser true ou false.');
+  return { title, who: b.who, kind: b.kind, day: b.day, start: b.start, end: b.end, priority: b.priority === true };
 }
 
 class HttpError extends Error {

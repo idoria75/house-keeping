@@ -62,6 +62,9 @@ const MIGRATIONS = [
      version     INTEGER NOT NULL DEFAULT 0, -- goes up on each change; older sessions end
      changed_at  TEXT
    );`,
+
+  // 3: high-priority flag on tasks.
+  `ALTER TABLE tasks ADD COLUMN priority INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1));`,
 ];
 
 export function openDb(file, seedFile) {
@@ -106,14 +109,16 @@ function tx(db, fn) {
   }
 }
 
+const dbFields = (f) => ({ ...f, priority: f.priority ? 1 : 0 });
+
 const newId = () => `t-${crypto.randomBytes(6).toString('base64url')}`;
 
-const COLS = `id, day, who, kind, title, start_h AS start, end_h AS "end",
+const COLS = `id, day, who, kind, title, start_h AS start, end_h AS "end", priority,
               CASE WHEN week IS NULL THEN 1 ELSE 0 END AS weekly`;
 const IN_WEEK = `(week = :w OR (week IS NULL AND from_week <= :w AND (until_week IS NULL OR :w < until_week)))`;
 
 function row(t) {
-  return t && { ...t, weekly: t.weekly === 1 };
+  return t && { ...t, weekly: t.weekly === 1, priority: t.priority === 1 };
 }
 
 function addDays(iso, n) {
@@ -142,11 +147,12 @@ function makeStore(db) {
     getMark: db.prepare('SELECT done_by, done_at FROM completions WHERE week = ? AND task_id = ?'),
     unmark: db.prepare('DELETE FROM completions WHERE week = ? AND task_id = ?'),
     insert: db.prepare(
-      `INSERT INTO tasks (id, day, who, kind, title, start_h, end_h, from_week, until_week, week)
-       VALUES (:id, :day, :who, :kind, :title, :start, :end, :from_week, :until_week, :week)`,
+      `INSERT INTO tasks (id, day, who, kind, title, start_h, end_h, priority, from_week, until_week, week)
+       VALUES (:id, :day, :who, :kind, :title, :start, :end, :priority, :from_week, :until_week, :week)`,
     ),
     update: db.prepare(
-      `UPDATE tasks SET day = :day, who = :who, kind = :kind, title = :title, start_h = :start, end_h = :end
+      `UPDATE tasks SET day = :day, who = :who, kind = :kind, title = :title, start_h = :start, end_h = :end,
+              priority = :priority
        WHERE id = :id`,
     ),
     endAt: db.prepare('UPDATE tasks SET until_week = ? WHERE id = ?'),
@@ -181,8 +187,9 @@ function makeStore(db) {
       return r ? { by: r.done_by, at: r.done_at } : null;
     },
 
-    // fields: { title, who, kind, day, start, end }. weekly: from `week` on; else only in `week`.
-    addTask(fields, week, weekly) {
+    // fields: { title, who, kind, day, start, end, priority } (priority stored as 0/1). weekly: from `week` on; else only in `week`.
+    addTask(input, week, weekly) {
+      const fields = dbFields(input);
       const id = newId();
       q.insert.run({
         id,
@@ -197,7 +204,8 @@ function makeStore(db) {
     // Change a task as seen in `week`. A weekly task that started before `week` is split: the
     // old version ends before `week`, a new one starts there and takes over the marks from
     // `week` on. Returns the task as it now is in `week`.
-    editTask(id, fields, week) {
+    editTask(id, input, week) {
+      const fields = dbFields(input);
       return tx(db, () => {
         const t = q.task.get(id);
         // One-off, or a weekly task that starts this week: change it in place.

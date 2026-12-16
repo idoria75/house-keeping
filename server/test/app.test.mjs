@@ -208,6 +208,21 @@ test('one-off task: only in its week, delete removes it', async () => {
   assert.ok(!(await get(`/api/weeks/${W2}`, cookie)).tasks.some((t) => t.id === task.id));
 });
 
+test('priority: off by default, set on create and on edit', async () => {
+  const cookie = await login();
+  const add = (body) => fetch(`${base}/api/weeks/${W2}/tasks`, json('POST', body, cookie)).then((r) => r.json());
+  const plain = (await add({ ...newTask, weekly: false })).task;
+  assert.equal(plain.priority, false);
+  const urgent = (await add({ ...newTask, weekly: false, priority: true })).task;
+  assert.equal(urgent.priority, true);
+  const r = await fetch(`${base}/api/weeks/${W2}/tasks/${plain.id}`, json('PATCH', { ...newTask, priority: true }, cookie));
+  assert.equal((await r.json()).task.priority, true);
+  const bad = await fetch(`${base}/api/weeks/${W2}/tasks`, json('POST', { ...newTask, priority: 'sim' }, cookie));
+  assert.equal(bad.status, 400);
+  assert.equal((await get(`/api/weeks/${W}`, cookie)).tasks[0].priority, false, 'seed tasks are not priority');
+  for (const t of [plain, urgent]) await fetch(`${base}/api/weeks/${W2}/tasks/${t.id}`, { method: 'DELETE', headers: { Cookie: cookie } });
+});
+
 test('weekly task added in a week shows from that week on, not before', async () => {
   const cookie = await login();
   const { task } = await (await fetch(`${base}/api/weeks/${W2}/tasks`, json('POST', newTask, cookie))).json();

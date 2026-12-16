@@ -28,7 +28,7 @@ export default function Login({ onLogin }) {
     <main className="login">
       <form className="login__card" onSubmit={submit}>
         <div className="eyebrow">Ivan &amp; Thai</div>
-        <h1>Nossa semana</h1>
+        <h1>Tarefas</h1>
 
         <fieldset className="login__who">
           <legend>Quem é você?</legend>

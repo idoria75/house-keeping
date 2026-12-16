@@ -55,6 +55,7 @@ export function TaskEditor({ task, isNew, days, weekLabel, onSave, onDelete, onC
     day: task.day ?? 0,
     start: task.start ?? 19,
     end: task.end ?? 20,
+    priority: task.priority ?? false,
   }));
   const [weekly, setWeekly] = useState(isNew ? true : task.weekly);
   const [error, setError] = useState('');
@@ -76,7 +77,7 @@ export function TaskEditor({ task, isNew, days, weekLabel, onSave, onDelete, onC
   function submit(e) {
     e.preventDefault();
     if (f.end <= f.start) return setError('O fim deve ser depois do início.');
-    act(() => onSave({ ...f, title: f.title.trim() }, weekly));
+    act(() => onSave({ ...f, title: f.title.trim(), priority: f.kind !== 'work' && f.priority }, weekly));
   }
 
   function remove() {
@@ -125,6 +126,14 @@ export function TaskEditor({ task, isNew, days, weekLabel, onSave, onDelete, onC
             </select>
           </label>
         </div>
+
+        {f.kind !== 'work' && (
+          <label className="checkline">
+            <input type="checkbox" checked={f.priority} onChange={(e) => set('priority')(e.target.checked)} />
+            Prioridade alta
+            <span className="hint">aparece em “Atenção” até ser feita</span>
+          </label>
+        )}
 
         {isNew ? (
           <fieldset className="field">

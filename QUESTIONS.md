@@ -63,7 +63,15 @@ Written 2026-12-16 while building the alpha. What the alpha does now is in brack
 | 9 | Phones | One iPhone, one Android: add PNG icons and iOS home-screen settings. |
 | 10 | Notifications | Not now (would need HTTPS). |
 | 11 | History | Simple stats (done per person, completion % over weeks) plus delay stats. A task counts as late only if it was marked on a later day than scheduled; "advance" = marked on an earlier day (assumed). |
-| 12 | Name | Address `tarefas.lan`; folder, project and volume renamed to `tarefas`. App title stays "Nossa semana" (assumed). |
+| 12 | Name | Address `tarefas.lan`; folder, project and volume renamed to `tarefas`. App renamed to "Tarefas" later the same day. |
 | 13 | Backup | Daily user systemd timer at 03:00 to `~/infra/backups/tarefas/`, keep 30 days. |
 | 14 | Monitor | The user adds the Kuma monitor: http, `http://tarefas.lan/health`. Not done yet. |
 | 15 | Git | Local repo, first commit without `.env`, no remote. |
+
+## Later requests (2026-12-16)
+
+- App renamed to "Tarefas".
+- "Lista" view: the week's tasks as cards, sorted by day and time, no work blocks.
+- "Atenção" view: high-priority tasks to do and late tasks. Priority is a flag set per
+  task (assumed meaning of "higher priority"); late = not done and its end time passed,
+  shown week only (assumed). Open: also list last week's undone tasks?

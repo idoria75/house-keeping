@@ -1,5 +1,6 @@
-// Week view from Main.dc.html: Monday to Sunday side by side.
-import { DayColumn, EditBar, HourLabels, Legend, Me, PeopleRow, Progress, Tools, WeekNav } from './parts.jsx';
+// Desktop: the week grid from Main.dc.html, or the card lists.
+import { DayColumn, EditBar, HourLabels, Legend, Me, PeopleRow, Progress, Tools, ViewTabs, WeekNav } from './parts.jsx';
+import { AttentionList, WeekList } from './ListView.jsx';
 
 export default function DesktopView({ b }) {
   return (
@@ -8,7 +9,7 @@ export default function DesktopView({ b }) {
         <header className="desk__header">
           <div className="desk__title">
             <div className="eyebrow">Ivan &amp; Thai</div>
-            <h1>Nossa semana</h1>
+            <h1>Tarefas</h1>
           </div>
           <div className="desk__summary">
             <span>{b.summary}</span>
@@ -22,43 +23,51 @@ export default function DesktopView({ b }) {
           </div>
         </header>
 
-        <Legend>
+        <div className="desk__bar">
+          <ViewTabs b={b} gridLabel="Semana" />
           <Me user={b.user} onPassword={b.onPassword} onLogout={b.onLogout} />
-        </Legend>
-
-        <EditBar b={b} />
-
-        <div className="desk__scroll">
-          <div className="desk__grid">
-            <div className="desk__row desk__row--head">
-              <div />
-              {b.days.map((d) => (
-                <div key={d.index} className="dayhead">
-                  <span className="dayhead__name">{d.name}</span>
-                  <span className={`num${d.isToday ? ' num--filled' : ''}`}>{d.date.getDate()}</span>
-                  <span className="dayhead__progress">{d.doneCount}/{d.countable} feitas</span>
-                  <PeopleRow />
-                </div>
-              ))}
-            </div>
-            <div className="desk__row">
-              <HourLabels />
-              {b.days.map((d) => (
-                <DayColumn
-                  key={d.index}
-                  day={d}
-                  done={b.done}
-                  variant="desktop"
-                  editing={b.editing}
-                  now={b.now}
-                  onToggle={b.onToggle}
-                  onEditTask={b.onEditTask}
-                  onNewTask={b.onNewTask}
-                />
-              ))}
-            </div>
-          </div>
         </div>
+
+        {b.view === 'grid' && (
+          <>
+            <Legend />
+            <EditBar b={b} />
+            <div className="desk__scroll">
+              <div className="desk__grid">
+                <div className="desk__row desk__row--head">
+                  <div />
+                  {b.days.map((d) => (
+                    <div key={d.index} className="dayhead">
+                      <span className="dayhead__name">{d.name}</span>
+                      <span className={`num${d.isToday ? ' num--filled' : ''}`}>{d.date.getDate()}</span>
+                      <span className="dayhead__progress">{d.doneCount}/{d.countable} feitas</span>
+                      <PeopleRow />
+                    </div>
+                  ))}
+                </div>
+                <div className="desk__row">
+                  <HourLabels />
+                  {b.days.map((d) => (
+                    <DayColumn
+                      key={d.index}
+                      day={d}
+                      done={b.done}
+                      variant="desktop"
+                      editing={b.editing}
+                      now={b.now}
+                      onToggle={b.onToggle}
+                      onEditTask={b.onEditTask}
+                      onNewTask={b.onNewTask}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {b.view === 'list' && <div className="desk__list"><WeekList b={b} /></div>}
+        {b.view === 'attention' && <div className="desk__list"><AttentionList b={b} /></div>}
       </div>
     </div>
   );

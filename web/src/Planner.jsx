@@ -1,11 +1,14 @@
 import { useCallback, useRef, useState } from 'react';
 import { addDays, DIAS, isoDate, mondayOf, rangeLabel, startOfDay, weekdayIndex } from './lib/dates.js';
 import { useBoard, useMediaQuery, useNow, useRoute } from './lib/hooks.js';
+import { attention } from './lib/tasks.js';
 import DesktopView from './components/DesktopView.jsx';
 import MobileView from './components/MobileView.jsx';
 import Stats from './components/Stats.jsx';
 import { PasswordDialog, TaskEditor } from './components/Dialogs.jsx';
 import { Notices } from './components/parts.jsx';
+
+const VIEW_KEY = 'tarefas-visao';
 
 export default function Planner({ user, onLogout, onAuthLost }) {
   const now = useNow();
@@ -16,6 +19,13 @@ export default function Planner({ user, onLogout, onAuthLost }) {
   const [editor, setEditor] = useState(null); // { task, isNew }
   const [password, setPassword] = useState(false);
   const [scrollTick, setScrollTick] = useState(0);
+  // Grid, list or attention; remembered per device.
+  const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) || 'grid');
+  const changeView = (v) => {
+    localStorage.setItem(VIEW_KEY, v);
+    setView(v);
+    if (v !== 'grid') setEditing(false);
+  };
   const wide = useMediaQuery('(min-width: 900px)');
 
   const today = startOfDay(now).getTime();
@@ -83,6 +93,10 @@ export default function Planner({ user, onLogout, onAuthLost }) {
     done,
     editing,
     scrollTick,
+    view,
+    onView: changeView,
+    monday,
+    attention: attention(tasks, monday, done, now),
     range,
     summary: `${doneCount} de ${countable.length} concluídas`,
     doneCount,
