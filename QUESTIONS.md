@@ -43,7 +43,7 @@ Written 2026-12-16 while building the alpha. What the alpha does now is in brack
 ## Server
 
 13. **Backup.** Add a daily timer like spendual's (`spendual-backup.timer`) that writes to
-    `~/infra/backups/nossa-semana/`? [Backup is by hand; see CLAUDE.md.]
+    `~/infra/backups/tarefas/`? [Backup is by hand; see CLAUDE.md.]
 14. **Monitor.** Add an http monitor in Uptime Kuma for `http://tarefas.lan/health`.
     Monitors are changed in the Kuma UI, so I could not add it.
 15. **Git.** Make the folder a git repo (and push somewhere)? [Not a repo.]
@@ -64,6 +64,6 @@ Written 2026-12-16 while building the alpha. What the alpha does now is in brack
 | 10 | Notifications | Not now (would need HTTPS). |
 | 11 | History | Simple stats (done per person, completion % over weeks) plus delay stats. A task counts as late only if it was marked on a later day than scheduled; "advance" = marked on an earlier day (assumed). |
 | 12 | Name | Address `tarefas.lan`; folder, project and volume renamed to `tarefas`. App title stays "Nossa semana" (assumed). |
-| 13 | Backup | Daily user systemd timer at 03:00 to `~/infra/backups/nossa-semana/`, keep 30 days. |
+| 13 | Backup | Daily user systemd timer at 03:00 to `~/infra/backups/tarefas/`, keep 30 days. |
 | 14 | Monitor | The user adds the Kuma monitor: http, `http://tarefas.lan/health`. Not done yet. |
 | 15 | Git | Local repo, first commit without `.env`, no remote. |
