@@ -1,0 +1,7 @@
+[Unit]
+Description=Tarefas (Nossa semana) database backup
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/infra/tarefas
+ExecStart=%h/infra/tarefas/scripts/backup.sh
