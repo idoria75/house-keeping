@@ -14,7 +14,8 @@ UI text is Portuguese (pt-BR). Code, comments and these notes are English.
 - Data: volume `tarefas_data`, SQLite `/data/tarefas.db` (WAL mode).
 - Settings in `.env` (mode 600): `IVAN_PASSWORD`, `THAI_PASSWORD`, `SESSION_SECRET`, `TZ`.
   See `.env.example`. Apply with `docker compose up -d` (`restart` does not reload `.env`).
-- Git: local repo, branch `main`, no remote. Identity set in the repo only.
+- Git: branch `main`, remote `origin` = git@github.com:idoria75/house-keeping.git (public).
+  Identity set in the repo only.
 - Leftover: volume `nossa-semana_data` (the alpha data, copied to `tarefas_data` on
   2026-12-16). Unused. Only the user removes volumes.
 
